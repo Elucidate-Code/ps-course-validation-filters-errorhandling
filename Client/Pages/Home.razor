@@ -1,0 +1,153 @@
+﻿@page "/"
+@using ErrorHandlingDemo.Client.Models
+@using System.Net.Http.Json
+@using System.Text.Json
+@inject HttpClient Http
+@inject NavigationManager Navigation
+
+<PageTitle>Globomantics - Dashboard</PageTitle>
+
+<div class="container">
+    <div class="welcome-header">
+        <h1>Welcome to Globomantics</h1>
+        <p class="lead">Internal Order Management Portal</p>
+        <img src="images/globomantics-hero.jpg" alt="Globomantics" class="hero-image" />
+    </div>
+
+    <div class="row mb-4">
+        <div class="col-md-4">
+            <div class="card dashboard-card h-100">
+                <div class="card-body text-center">
+                    <div class="dashboard-icon text-primary">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" fill="currentColor" viewBox="0 0 16 16">
+                            <path d="M0 1.5A.5.5 0 0 1 .5 1H2a.5.5 0 0 1 .485.379L2.89 3H14.5a.5.5 0 0 1 .491.592l-1.5 8A.5.5 0 0 1 13 12H4a.5.5 0 0 1-.491-.408L2.01 3.607 1.61 2H.5a.5.5 0 0 1-.5-.5zM5 12a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm7 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm-7 1a1 1 0 1 1 0 2 1 1 0 0 1 0-2zm7 0a1 1 0 1 1 0 2 1 1 0 0 1 0-2z"/>
+                        </svg>
+                    </div>
+                    <h3>Place Order</h3>
+                    <p class="text-muted">Create a new order for Globomantics products</p>
+                    <a href="orders" class="btn btn-primary">New Order</a>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card dashboard-card h-100">
+                <div class="card-body text-center">
+                    <div class="dashboard-icon text-success">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" fill="currentColor" viewBox="0 0 16 16">
+                            <path d="M14 1a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1h12zM2 0a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V2a2 2 0 0 0-2-2H2z"/>
+                            <path d="M3 4h10v1H3V4zm0 3h4v1H3V7zm0 3h4v1H3v-1zm7-3h3v4h-3V7z"/>
+                        </svg>
+                    </div>
+                    <h3>Order History</h3>
+                    <p class="text-muted">View and manage existing orders</p>
+                    <a href="orders/list" class="btn btn-success">View Orders</a>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card dashboard-card h-100">
+                <div class="card-body text-center">
+                    <div class="dashboard-icon text-warning">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" fill="currentColor" viewBox="0 0 16 16">
+                            <path d="M8.982 1.566a1.13 1.13 0 0 0-1.96 0L.165 13.233c-.457.778.091 1.767.98 1.767h13.713c.889 0 1.438-.99.98-1.767L8.982 1.566zM8 5c.535 0 .954.462.9.995l-.35 3.507a.552.552 0 0 1-1.1 0L7.1 5.995A.905.905 0 0 1 8 5zm.002 6a1 1 0 1 1 0 2 1 1 0 0 1 0-2z"/>
+                        </svg>
+                    </div>
+                    <h3>Error Testing</h3>
+                    <p class="text-muted">Test API validation and error handling</p>
+                    <a href="errors/validation" class="btn btn-warning">Test Errors</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h5 class="mb-0">Quick API Health Check</h5>
+        </div>
+        <div class="card-body">
+            <div class="row">
+                <div class="col-md-6">
+                    <button class="btn btn-outline-primary me-2" @onclick="CheckApiHealth">
+                        Check API Status
+                    </button>
+                    @if (apiStatus != null)
+                    {
+                        <span class="badge @(apiHealthy ? "bg-success" : "bg-danger")">
+                            @apiStatus
+                        </span>
+                    }
+                </div>
+                <div class="col-md-6 text-end">
+                    <span class="text-muted small">Globomantics API v1.0</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .welcome-header {
+        text-align: center;
+        padding: 2rem 0;
+        margin-bottom: 2rem;
+        border-bottom: 3px solid var(--globo-primary, #51B5B1);
+    }
+
+    .welcome-header h1 {
+        color: #333;
+        font-weight: 700;
+    }
+
+    .welcome-header .lead {
+        color: #666;
+    }
+
+    .hero-image {
+        max-width: 100%;
+        height: auto;
+        max-height: 200px;
+        object-fit: cover;
+        border-radius: 8px;
+        margin-top: 1.5rem;
+        box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+    }
+
+    .dashboard-card {
+        transition: transform 0.2s, box-shadow 0.2s;
+    }
+
+    .dashboard-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 8px 25px rgba(0,0,0,0.15);
+    }
+
+    .dashboard-icon {
+        margin-bottom: 1rem;
+    }
+
+    .dashboard-card h3 {
+        color: #333;
+        font-size: 1.25rem;
+    }
+</style>
+
+@code {
+    private string? apiStatus;
+    private bool apiHealthy = false;
+
+    private async Task CheckApiHealth()
+    {
+        try
+        {
+            var response = await Http.GetAsync("api/health");
+            apiHealthy = response.IsSuccessStatusCode;
+            apiStatus = apiHealthy ? "Healthy" : $"Error: {(int)response.StatusCode}";
+        }
+        catch (Exception ex)
+        {
+            apiHealthy = false;
+            apiStatus = $"Offline: {ex.Message}";
+        }
+    }
+}
+

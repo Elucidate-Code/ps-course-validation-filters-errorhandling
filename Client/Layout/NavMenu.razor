@@ -1,0 +1,65 @@
+﻿<div class="top-row ps-3 navbar navbar-dark">
+    <div class="container-fluid">
+        <a class="navbar-brand" href="">
+            <img src="images/globomantics-logo.png" alt="Globomantics" style="height: 24px;" />
+        </a>
+        <button title="Navigation menu" class="navbar-toggler" @onclick="ToggleNavMenu">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+    </div>
+</div>
+
+<div class="@NavMenuCssClass nav-scrollable" @onclick="ToggleNavMenu">
+    <nav class="nav flex-column">
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
+                <span class="bi bi-house-door-fill-nav-menu" aria-hidden="true"></span> Dashboard
+            </NavLink>
+        </div>
+        
+        <div class="nav-item px-3 nav-section">
+            <span class="nav-section-title">Orders & Products</span>
+        </div>
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="orders" Match="NavLinkMatch.All">
+                <span class="bi bi-cart-fill-nav-menu" aria-hidden="true"></span> Place Order
+            </NavLink>
+        </div>
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="orders/list" Match="NavLinkMatch.All">
+                <span class="bi bi-list-ul-nav-menu" aria-hidden="true"></span> Order History
+            </NavLink>
+        </div>
+        
+        <div class="nav-item px-3 nav-section">
+            <span class="nav-section-title">Error Testing</span>
+        </div>
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="errors/validation">
+                <span class="bi bi-exclamation-triangle-nav-menu" aria-hidden="true"></span> Validation Errors
+            </NavLink>
+        </div>
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="errors/server">
+                <span class="bi bi-bug-nav-menu" aria-hidden="true"></span> Server Errors
+            </NavLink>
+        </div>
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="errors/all">
+                <span class="bi bi-lightning-nav-menu" aria-hidden="true"></span> All Error Codes
+            </NavLink>
+        </div>
+        
+    </nav>
+</div>
+
+@code {
+    private bool collapseNavMenu = true;
+
+    private string? NavMenuCssClass => collapseNavMenu ? "collapse" : null;
+
+    private void ToggleNavMenu()
+    {
+        collapseNavMenu = !collapseNavMenu;
+    }
+}

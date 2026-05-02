@@ -1,0 +1,204 @@
+@page "/orders"
+@using System.ComponentModel.DataAnnotations
+@using System.Net.Http.Json
+@using System.Text.Json
+@using ErrorHandlingDemo.Client.Services
+@implements IDisposable
+@inject HttpClient Http
+@inject UserService UserService
+
+<PageTitle>Place Order - Globomantics</PageTitle>
+
+<div class="container">
+    <h1>Place Order</h1>
+    <p class="text-muted">Order products from the Globomantics catalog</p>
+
+    <div class="row">
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">Order Details</h5>
+                </div>
+                <div class="card-body">
+                    <EditForm Model="@orderModel" OnValidSubmit="@HandleValidSubmit" @ref="editForm">
+                        <DataAnnotationsValidator />
+                        
+                        <div class="mb-3">
+                            <label for="productName" class="form-label">Product</label>
+                            <InputSelect id="productName" class="form-control" @bind-Value="orderModel.ProductName">
+                                <option value="">-- Select a Product --</option>
+                                @foreach (var product in ProductService.AvailableProducts)
+                                {
+                                    <option value="@product.Name">@product.Name ($@product.Price)</option>
+                                }
+                            </InputSelect>
+                            <ValidationMessage For="@(() => orderModel.ProductName)" />
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="quantity" class="form-label">Quantity</label>
+                            <InputNumber id="quantity" class="form-control" @bind-Value="orderModel.Quantity" />
+                            <ValidationMessage For="@(() => orderModel.Quantity)" />
+                            <small class="text-muted">Must be between 1 and 100</small>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="email" class="form-label">Customer Email</label>
+                            <InputText id="email" class="form-control" @bind-Value="orderModel.Email" readonly="true" disabled/>
+                            <ValidationMessage For="@(() => orderModel.Email)" />
+                            <small class="text-muted">Auto-filled from your account</small>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="notes" class="form-label">Order Notes (Optional)</label>
+                            <InputTextArea id="notes" class="form-control" @bind-Value="orderModel.Notes" rows="3" />
+                            <ValidationMessage For="@(() => orderModel.Notes)" />
+                        </div>
+
+                        <div class="d-flex gap-2">
+                            <button type="submit" class="btn btn-primary" disabled="@isSubmitting">
+                                @if (isSubmitting && lastEndpoint == "controller")
+                                {
+                                    <span class="spinner-border spinner-border-sm" role="status"></span>
+                                    <span> Submitting...</span>
+                                }
+                                else
+                                {
+                                    <span>Submit (Controller)</span>
+                                }
+                            </button>
+                            <button type="button" class="btn btn-secondary" disabled="@isSubmitting"
+                                    @onclick="HandleMinimalApiSubmit">
+                                @if (isSubmitting && lastEndpoint == "minimal")
+                                {
+                                    <span class="spinner-border spinner-border-sm" role="status"></span>
+                                    <span> Submitting...</span>
+                                }
+                                else
+                                {
+                                    <span>Submit (Minimal API)</span>
+                                }
+                            </button>
+                        </div>
+                    </EditForm>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6">
+            @if (lastResponse != null)
+            {
+                <div class="card @(lastResponseSuccess ? "border-success" : "border-danger")">
+                    <div class="card-header @(lastResponseSuccess ? "bg-success text-white" : "bg-danger text-white")">
+                        <h5 class="mb-0">@(lastEndpoint == "minimal" ? "Minimal API" : "Controller") Response - @lastStatusCode</h5>
+                        <small class="opacity-75">@(lastEndpoint == "minimal" ? "POST /api/minimal/orders" : "POST /api/orders")</small>
+                    </div>
+                    <div class="card-body">
+                        <p class="text-muted small mb-1">Request body</p>
+                        <pre class="mb-3 p-2 bg-light rounded" style="max-height: 200px; overflow-y: auto;"><code>@lastRequest</code></pre>
+                        <p class="text-muted small mb-1">Response</p>
+                        <pre class="mb-0"><code>@lastResponse</code></pre>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    private EditForm? editForm;
+    private OrderModel orderModel = new();
+    private bool isSubmitting = false;
+    private string? lastRequest;
+    private string? lastResponse;
+    private string? lastStatusCode;
+    private bool lastResponseSuccess = false;
+    private string lastEndpoint = "";
+
+    protected override void OnInitialized()
+    {
+        UserService.OnUserChanged += OnUserChanged;
+        // Set the email from the current user
+        orderModel.Email = UserService.CurrentUser.Email;
+    }
+
+    private void OnUserChanged()
+    {
+        orderModel.Email = UserService.CurrentUser.Email;
+        InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        UserService.OnUserChanged -= OnUserChanged;
+    }
+
+    private async Task HandleValidSubmit()
+    {
+        lastEndpoint = "controller";
+        await SubmitToEndpoint("api/orders");
+    }
+
+    private async Task HandleMinimalApiSubmit()
+    {
+        if (editForm?.EditContext?.Validate() != true) return;
+        lastEndpoint = "minimal";
+        await SubmitToEndpoint("api/minimal/orders");
+    }
+
+    private async Task SubmitToEndpoint(string endpoint)
+    {
+        isSubmitting = true;
+        lastRequest = JsonSerializer.Serialize(orderModel, new JsonSerializerOptions { WriteIndented = true });
+        try
+        {
+            var response = await Http.PostAsJsonAsync(endpoint, orderModel);
+            lastStatusCode = $"{(int)response.StatusCode} {response.StatusCode}";
+            lastResponseSuccess = response.IsSuccessStatusCode;
+
+            var content = await response.Content.ReadAsStringAsync();
+            try
+            {
+                var json = JsonSerializer.Deserialize<JsonElement>(content);
+                lastResponse = JsonSerializer.Serialize(json, new JsonSerializerOptions { WriteIndented = true });
+            }
+            catch
+            {
+                lastResponse = content;
+            }
+
+            if (response.IsSuccessStatusCode)
+            {
+                orderModel = new OrderModel { Email = UserService.CurrentUser.Email };
+            }
+        }
+        catch (Exception ex)
+        {
+            lastResponse = $"Error: {ex.Message}";
+            lastResponseSuccess = false;
+            lastStatusCode = "Network Error";
+        }
+        finally
+        {
+            isSubmitting = false;
+        }
+    }
+
+    public class OrderModel
+    {
+        [Required(ErrorMessage = "Product is required")]
+        [StringLength(100, ErrorMessage = "Product name cannot exceed 100 characters")]
+        public string ProductName { get; set; } = "";
+
+        [Required]
+        [Range(1, 100, ErrorMessage = "Quantity must be between 1 and 100")]
+        public int Quantity { get; set; } = 1;
+
+        [Required(ErrorMessage = "Email is required")]
+        [EmailAddress(ErrorMessage = "Please enter a valid email address")]
+        public string Email { get; set; } = "";
+
+        [StringLength(500, ErrorMessage = "Notes cannot exceed 500 characters")]
+        public string? Notes { get; set; }
+    }
+}

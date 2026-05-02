@@ -1,0 +1,52 @@
+﻿@inherits LayoutComponentBase
+@using ErrorHandlingDemo.Client.Services
+@inject UserService UserService
+@inject NavigationManager NavigationManager
+
+<div class="page">
+    <div class="sidebar">
+        <NavMenu />
+    </div>
+
+    <main>
+        <div class="top-row px-4" style="background-color: #f8f9fa;">
+            <span class="text-muted">Globomantics Internal Portal</span>
+            <div class="d-flex align-items-center gap-2">
+                <span class="text-muted me-2">Logged in as:</span>
+                <select class="form-select form-select-sm" style="width: auto;" @onchange="OnUserChanged" value="@UserService.CurrentUser.Id">
+                    @foreach (var user in UserService.AvailableUsers)
+                    {
+                        <option value="@user.Id">@user.Name</option>
+                    }
+                </select>
+            </div>
+        </div>
+
+        <article class="content px-4">
+            @Body
+        </article>
+    </main>
+</div>
+
+@code {
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await UserService.InitializeAsync();
+            StateHasChanged();
+        }
+    }
+
+    private async Task OnUserChanged(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out var userId))
+        {
+            await UserService.SetCurrentUserAsync(userId);
+            UserService.NotifyUserChanged();
+            // Navigate to refresh content without full reload
+            NavigationManager.NavigateTo(NavigationManager.Uri, forceLoad: false, replace: true);
+            StateHasChanged();
+        }
+    }
+}

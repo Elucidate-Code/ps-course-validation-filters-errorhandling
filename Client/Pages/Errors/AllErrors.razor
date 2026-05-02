@@ -1,0 +1,143 @@
+@page "/errors/all"
+@using System.Net.Http.Json
+@using System.Text.Json
+@inject HttpClient Http
+
+<PageTitle>All Error Codes - Globomantics</PageTitle>
+
+<div class="container">
+    <h1>HTTP Error Code Reference</h1>
+    <p class="text-muted">Test all HTTP status codes and see how the Globomantics API responds</p>
+
+    <div class="row">
+        <div class="col-md-6">
+            <div class="card mb-4">
+                <div class="card-header bg-success text-white">
+                    <h5 class="mb-0">Success Responses (2xx)</h5>
+                </div>
+                <div class="card-body">
+                    <div class="d-grid gap-2">
+                        <button class="btn btn-outline-success" @onclick="TestOk">200 OK</button>
+                        <button class="btn btn-outline-success" @onclick="TestCreated">201 Created</button>
+                        <button class="btn btn-outline-success" @onclick="TestNoContent">204 No Content</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card mb-4">
+                <div class="card-header bg-warning text-dark">
+                    <h5 class="mb-0">Client Errors (4xx)</h5>
+                </div>
+                <div class="card-body">
+                    <div class="d-grid gap-2">
+                        <button class="btn btn-outline-warning" @onclick="TestBadRequest">400 Bad Request</button>
+                        <button class="btn btn-outline-warning" @onclick="TestUnauthorized">401 Unauthorized</button>
+                        <button class="btn btn-outline-warning" @onclick="TestForbidden">403 Forbidden</button>
+                        <button class="btn btn-outline-warning" @onclick="TestNotFound">404 Not Found</button>
+                        <button class="btn btn-outline-warning" @onclick="TestMethodNotAllowed">405 Method Not Allowed</button>
+                        <button class="btn btn-outline-warning" @onclick="TestConflict">409 Conflict</button>
+                        <button class="btn btn-outline-warning" @onclick="TestUnprocessable">422 Unprocessable Entity</button>
+                        <button class="btn btn-outline-warning" @onclick="TestRateLimit">429 Too Many Requests</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card mb-4">
+                <div class="card-header bg-danger text-white">
+                    <h5 class="mb-0">Server Errors (5xx)</h5>
+                </div>
+                <div class="card-body">
+                    <div class="d-grid gap-2">
+                        <button class="btn btn-outline-danger" @onclick="TestInternalError">500 Internal Server Error</button>
+                        <button class="btn btn-outline-danger" @onclick="TestNotImplemented">501 Not Implemented</button>
+                        <button class="btn btn-outline-danger" @onclick="TestBadGateway">502 Bad Gateway</button>
+                        <button class="btn btn-outline-danger" @onclick="TestServiceUnavailable">503 Service Unavailable</button>
+                        <button class="btn btn-outline-danger" @onclick="TestGatewayTimeout">504 Gateway Timeout</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6">
+            @if (lastResponse != null)
+            {
+                <div class="card sticky-top" style="top: 1rem;">
+                    <div class="card-header @GetHeaderClass()">
+                        <h5 class="mb-0">API Response - @lastStatusCode</h5>
+                        <small class="opacity-75">GET @lastEndpointUrl</small>
+                    </div>
+                    <div class="card-body">
+                        <pre class="mb-0" style="max-height: 600px; overflow-y: auto;"><code>@lastResponse</code></pre>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div class="card sticky-top" style="top: 1rem;">
+                    <div class="card-body text-center text-muted py-5">
+                        <p class="mb-0">Click any status code button to see the API response</p>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    private string? lastResponse;
+    private string? lastStatusCode;
+    private string? lastEndpointUrl;
+    private bool lastResponseSuccess = false;
+
+    private Task TestOk() => TestEndpoint("ok");
+    private Task TestCreated() => TestEndpoint("created");
+    private Task TestNoContent() => TestEndpoint("nocontent");
+    private Task TestBadRequest() => TestEndpoint("badrequest");
+    private Task TestUnauthorized() => TestEndpoint("unauthorized");
+    private Task TestForbidden() => TestEndpoint("forbidden");
+    private Task TestNotFound() => TestEndpoint("notfound");
+    private Task TestMethodNotAllowed() => TestEndpoint("methodnotallowed");
+    private Task TestConflict() => TestEndpoint("conflict");
+    private Task TestUnprocessable() => TestEndpoint("unprocessable");
+    private Task TestRateLimit() => TestEndpoint("ratelimit");
+    private Task TestInternalError() => TestEndpoint("internalerror");
+    private Task TestNotImplemented() => TestEndpoint("notimplemented");
+    private Task TestBadGateway() => TestEndpoint("badgateway");
+    private Task TestServiceUnavailable() => TestEndpoint("serviceunavailable");
+    private Task TestGatewayTimeout() => TestEndpoint("gatewaytimeout");
+
+    private async Task TestEndpoint(string endpoint)
+    {
+        lastEndpointUrl = $"api/errortest/{endpoint}";
+        try
+        {
+            var response = await Http.GetAsync($"api/errortest/{endpoint}");
+            lastStatusCode = $"{(int)response.StatusCode} {response.StatusCode}";
+            lastResponseSuccess = response.IsSuccessStatusCode;
+
+            var content = await response.Content.ReadAsStringAsync();
+            try
+            {
+                var json = JsonSerializer.Deserialize<JsonElement>(content);
+                lastResponse = JsonSerializer.Serialize(json, new JsonSerializerOptions { WriteIndented = true });
+            }
+            catch
+            {
+                lastResponse = string.IsNullOrEmpty(content) ? "(empty response body)" : content;
+            }
+        }
+        catch (Exception ex)
+        {
+            lastResponse = $"Network Error: {ex.Message}";
+            lastStatusCode = "Error";
+            lastResponseSuccess = false;
+        }
+    }
+
+    private string GetHeaderClass()
+    {
+        if (lastResponseSuccess) return "bg-success text-white";
+        if (lastStatusCode?.StartsWith("4") == true) return "bg-warning text-dark";
+        return "bg-danger text-white";
+    }
+}

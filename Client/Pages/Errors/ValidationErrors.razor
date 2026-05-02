@@ -1,0 +1,247 @@
+@page "/errors/validation"
+@using System.Net.Http.Json
+@using System.Text
+@using System.Text.Json
+@inject HttpClient Http
+
+<PageTitle>Validation Errors - Globomantics</PageTitle>
+
+<div class="container">
+    <h1>Validation Error Testing</h1>
+    <p class="text-muted">Test how the Globomantics API handles validation failures</p>
+
+    <div class="row">
+        <div class="col-md-6">
+
+            <div class="card mb-4">
+                <div class="card-header bg-warning text-dark">
+                    <h5 class="mb-0">Controller Endpoint Tests</h5>
+                </div>
+                <div class="card-body">
+                    <p class="text-muted small mb-2">Annotation validation</p>
+                    <div class="d-grid gap-2 mb-3">
+                        <button class="btn btn-outline-warning" @onclick="TestControllerEmpty">Empty Required Fields</button>
+                        <button class="btn btn-outline-warning" @onclick="TestControllerRange">Quantity Out of Range (999)</button>
+                        <button class="btn btn-outline-warning" @onclick="TestControllerEmail">Invalid Email Format</button>
+                        <button class="btn btn-outline-warning" @onclick="TestControllerMultiple">Multiple Validation Errors</button>
+                    </div>
+                    <p class="text-muted small mb-2">Binding errors (before annotations run)</p>
+                    <div class="d-grid gap-2">
+                        <button class="btn btn-outline-secondary" @onclick="TestControllerTypeMismatch">
+                            Wrong Type — string for int ([FromBody])
+                        </button>
+                        <button class="btn btn-outline-secondary" @onclick="TestControllerEmptyBody">
+                            No Body Sent
+                        </button>
+                        <button class="btn btn-outline-secondary" @onclick="TestQueryBinding">
+                            Wrong Type — string for int ([FromQuery])
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card mb-4">
+                <div class="card-header bg-info text-white">
+                    <h5 class="mb-0">Minimal API Endpoint Tests</h5>
+                </div>
+                <div class="card-body">
+                    <p class="text-muted small mb-2">Annotation validation</p>
+                    <div class="d-grid gap-2 mb-3">
+                        <button class="btn btn-outline-info" @onclick="TestMinimalEmpty">Empty Required Fields</button>
+                        <button class="btn btn-outline-info" @onclick="TestMinimalRange">Quantity Out of Range (999)</button>
+                        <button class="btn btn-outline-info" @onclick="TestMinimalEmail">Invalid Email Format</button>
+                        <button class="btn btn-outline-info" @onclick="TestMinimalMultiple">Multiple Validation Errors</button>
+                    </div>
+                    <p class="text-muted small mb-2">Binding errors (before annotations run)</p>
+                    <div class="d-grid gap-2">
+                        <button class="btn btn-outline-secondary" @onclick="TestMinimalTypeMismatch">
+                            Wrong Type — string for int
+                        </button>
+                        <button class="btn btn-outline-secondary" @onclick="TestMinimalEmptyBody">
+                            No Body Sent
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <div class="col-md-6">
+            @if (lastResponse != null)
+            {
+                <div class="card @GetCardClass()">
+                    <div class="card-header @GetHeaderClass()">
+                        <h5 class="mb-0">
+                            API Response — @lastStatusCode
+                            <span class="badge bg-light text-dark float-end">@lastEndpointType</span>
+                        </h5>
+                        <small class="opacity-75">@lastEndpointMethod @lastEndpointUrl</small>
+                    </div>
+                    <div class="card-body">
+                        @if (lastScenarioNote != null)
+                        {
+                            <div class="alert alert-secondary py-2 mb-3 small">@lastScenarioNote</div>
+                        }
+                        @if (lastRequest != null)
+                        {
+                            <p class="text-muted small mb-1">Request body</p>
+                            <pre class="mb-3 p-2 bg-light rounded" style="max-height: 200px; overflow-y: auto;"><code>@lastRequest</code></pre>
+                            <p class="text-muted small mb-1">Response</p>
+                        }
+                        <pre class="mb-0" style="max-height: 500px; overflow-y: auto;"><code>@lastResponse</code></pre>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div class="card">
+                    <div class="card-body text-center text-muted py-5">
+                        <p class="mb-0">Click a test button to see the API response</p>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    private string? lastRequest;
+    private string? lastResponse;
+    private string? lastStatusCode;
+    private string? lastEndpointType;
+    private string? lastEndpointUrl;
+    private string? lastEndpointMethod;
+    private string? lastScenarioNote;
+    private bool lastResponseSuccess = false;
+
+    // Annotation validation tests
+    private Task TestControllerEmpty() => TestValidation("controller", "empty");
+    private Task TestControllerRange() => TestValidation("controller", "range");
+    private Task TestControllerEmail() => TestValidation("controller", "email");
+    private Task TestControllerMultiple() => TestValidation("controller", "multiple");
+    private Task TestMinimalEmpty() => TestValidation("minimal", "empty");
+    private Task TestMinimalRange() => TestValidation("minimal", "range");
+    private Task TestMinimalEmail() => TestValidation("minimal", "email");
+    private Task TestMinimalMultiple() => TestValidation("minimal", "multiple");
+
+    // Binding error tests
+    private Task TestControllerTypeMismatch() => TestRawBody("controller",
+        """{"productName":"Robot Kit","quantity":"lots","email":"test@globomantics.com"}""",
+        "Two error keys: 'dto' = the whole object couldn't be constructed; '$.quantity' = the field that caused it. " +
+        "The JSON path format ($.quantity) means this came from the deserializer, not an annotation. " +
+        "Annotation errors use the plain property name (Quantity). Binding errors use the JSON path ($.quantity).");
+    private Task TestControllerEmptyBody() => TestEmptyBody("controller",
+        "No body sent — [ApiController] rejects at the binder stage, before annotations run. " +
+        "The 'dto' error key means the whole object couldn't be constructed.");
+    private async Task TestQueryBinding()
+    {
+        lastEndpointType = "Controller [FromQuery]";
+        lastEndpointUrl = "api/errortest/query-binding?quantity=abc";
+        lastEndpointMethod = "GET";
+        lastScenarioNote =
+            "MVC binder rejects [FromQuery] int with plain lowercase key 'quantity' (no $ prefix, shorter message). " +
+            "Compare with [FromBody] above — same ValidationProblemDetails envelope, but $.quantity vs quantity.";
+        lastRequest = "GET /api/errortest/query-binding?quantity=abc";
+        await SendAndDisplay(() => Http.GetAsync("api/errortest/query-binding?quantity=abc"));
+    }
+    private Task TestMinimalTypeMismatch() => TestRawBody("minimal",
+        """{"productName":"Robot Kit","quantity":"lots","email":"test@globomantics.com"}""",
+        "Minimal APIs return an empty body for binding failures in production. " +
+        "The deserialization exception is not converted to a ValidationProblemDetails response — " +
+        "unlike [ApiController] which catches it and produces the dto/$.quantity error keys. " +
+        "Proper handling of this case requires exception middleware (covered in Module 4).");
+    private Task TestMinimalEmptyBody() => TestEmptyBody("minimal",
+        "No body sent. Minimal API behaviour depends on whether AddValidation() is enabled.");
+
+    private async Task TestValidation(string endpointType, string errorType)
+    {
+        lastEndpointType = endpointType == "controller" ? "Controller" : "Minimal API";
+        lastEndpointUrl = endpointType == "controller" ? "api/orders" : "api/minimal/orders";
+        lastEndpointMethod = "POST";
+        lastScenarioNote = null;
+        var endpoint = endpointType == "controller" ? "api/orders" : "api/minimal/orders";
+
+        object payload = errorType switch
+        {
+            "empty"    => new { ProductName = "", Quantity = 0, Email = "" },
+            "range"    => new { ProductName = "Robot Kit", Quantity = 999, Email = "test@globomantics.com" },
+            "email"    => new { ProductName = "Robot Kit", Quantity = 5,   Email = "not-an-email" },
+            "multiple" => new { ProductName = "", Quantity = -50, Email = "invalid" },
+            _          => new { ProductName = "", Quantity = 0,   Email = "" }
+        };
+
+        lastRequest = JsonSerializer.Serialize(payload, new JsonSerializerOptions { WriteIndented = true });
+        await SendAndDisplay(() => Http.PostAsJsonAsync(endpoint, payload));
+    }
+
+    // Send a raw JSON body — lets us put a string where an int is expected.
+    private async Task TestRawBody(string endpointType, string rawJson, string note)
+    {
+        lastEndpointType = endpointType == "controller" ? "Controller" : "Minimal API";
+        lastEndpointUrl = endpointType == "controller" ? "api/orders" : "api/minimal/orders";
+        lastEndpointMethod = "POST";
+        lastScenarioNote = note;
+        var endpoint = endpointType == "controller" ? "api/orders" : "api/minimal/orders";
+
+        try
+        {
+            var parsed = JsonSerializer.Deserialize<JsonElement>(rawJson);
+            lastRequest = JsonSerializer.Serialize(parsed, new JsonSerializerOptions { WriteIndented = true });
+        }
+        catch { lastRequest = rawJson; }
+
+        await SendAndDisplay(() =>
+        {
+            var content = new StringContent(rawJson, Encoding.UTF8, "application/json");
+            return Http.PostAsync(endpoint, content);
+        });
+    }
+
+    // Send a POST with no body at all.
+    private async Task TestEmptyBody(string endpointType, string note)
+    {
+        lastEndpointType = endpointType == "controller" ? "Controller" : "Minimal API";
+        lastEndpointUrl = endpointType == "controller" ? "api/orders" : "api/minimal/orders";
+        lastEndpointMethod = "POST";
+        lastScenarioNote = note;
+        var endpoint = endpointType == "controller" ? "api/orders" : "api/minimal/orders";
+
+        lastRequest = "(no body)";
+        await SendAndDisplay(() =>
+        {
+            var request = new HttpRequestMessage(HttpMethod.Post, endpoint);
+            request.Content = new StringContent("", Encoding.UTF8, "application/json");
+            return Http.SendAsync(request);
+        });
+    }
+
+    private async Task SendAndDisplay(Func<Task<HttpResponseMessage>> sendRequest)
+    {
+        try
+        {
+            var response = await sendRequest();
+            lastStatusCode = $"{(int)response.StatusCode} {response.StatusCode}";
+            lastResponseSuccess = response.IsSuccessStatusCode;
+
+            var content = await response.Content.ReadAsStringAsync();
+            try
+            {
+                var json = JsonSerializer.Deserialize<JsonElement>(content);
+                lastResponse = JsonSerializer.Serialize(json, new JsonSerializerOptions { WriteIndented = true });
+            }
+            catch
+            {
+                lastResponse = string.IsNullOrWhiteSpace(content) ? "(empty response body)" : content;
+            }
+        }
+        catch (Exception ex)
+        {
+            lastResponse = $"Network Error: {ex.Message}";
+            lastStatusCode = "Error";
+            lastResponseSuccess = false;
+        }
+    }
+
+    private string GetCardClass()  => lastResponseSuccess ? "border-success" : "border-warning";
+    private string GetHeaderClass() => lastResponseSuccess ? "bg-success text-white" : "bg-warning text-dark";
+}

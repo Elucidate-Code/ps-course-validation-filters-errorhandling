@@ -1,0 +1,197 @@
+@page "/errors/server"
+@using System.Net.Http.Json
+@using System.Text.Json
+@inject HttpClient Http
+
+<PageTitle>Server Errors - Globomantics</PageTitle>
+
+<div class="container">
+    <h1>Server Error Testing</h1>
+    <p class="text-muted">Test how the Globomantics API handles exceptions and server errors</p>
+
+    <div class="row">
+        <div class="col-md-6">
+            <div class="card mb-4">
+                <div class="card-header bg-danger text-white">
+                    <h5 class="mb-0">Exception Handling Tests</h5>
+                </div>
+                <div class="card-body">
+                    <p class="text-muted small">These tests trigger server-side exceptions to demonstrate error handling.</p>
+                    <div class="d-grid gap-2">
+                        <button class="btn btn-outline-danger" @onclick="TestUnhandled">Unhandled Exception</button>
+                        <button class="btn btn-outline-danger" @onclick="TestSanitizedLog">Sanitized Log</button>
+                        <button class="btn btn-outline-danger" @onclick="TestMinimalApiThrow">Minimal API Exception</button>
+                        <button class="btn btn-outline-danger" @onclick="TestNullReference">NullReferenceException</button>
+                        <button class="btn btn-outline-danger" @onclick="TestInvalidOperation">InvalidOperationException</button>
+                        <button class="btn btn-outline-danger" @onclick="TestArgument">ArgumentException</button>
+                        <button class="btn btn-outline-danger" @onclick="TestTimeout">Simulated Timeout</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card mb-4">
+                <div class="card-header bg-secondary text-white">
+                    <h5 class="mb-0">Business Logic Errors</h5>
+                </div>
+                <div class="card-body">
+                    <div class="d-grid gap-2">
+                        <button class="btn btn-outline-secondary" @onclick="TestNotFound">Resource Not Found (404)</button>
+                        <button class="btn btn-outline-secondary" @onclick="TestConflict">Conflict / Duplicate (409)</button>
+                        <button class="btn btn-outline-secondary" @onclick="TestForbidden">Access Forbidden (403)</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card mb-4">
+                <div class="card-header bg-dark text-white">
+                    <h5 class="mb-0">Stack Trace Exposure Test</h5>
+                </div>
+                <div class="card-body">
+                    <p class="text-muted small">Compare responses with and without proper exception handling middleware.</p>
+                    <div class="d-grid gap-2">
+                        <button class="btn btn-dark" @onclick="TestLeakCheck">Check for Stack Trace Leak</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header bg-info text-white">
+                    <h5 class="mb-0">Filter Pipeline Tests</h5>
+                </div>
+                <div class="card-body">
+                    <p class="text-muted small">Test endpoint filter execution order and short-circuiting behavior.</p>
+                    <div class="d-grid gap-2">
+                        <button class="btn btn-outline-info" @onclick="TestFilterPipeline">Filter Pipeline Trace (A → B → C)</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6">
+            @if (lastResponse != null)
+            {
+                <div class="card @GetCardClass()">
+                    <div class="card-header @GetHeaderClass()">
+                        <h5 class="mb-0">API Response - @lastStatusCode</h5>
+                        <small class="opacity-75">GET @lastEndpointUrl</small>
+                    </div>
+                    <div class="card-body">
+                        <pre class="mb-0" style="max-height: 500px; overflow-y: auto; white-space: pre-wrap; word-break: break-word;"><code>@lastResponse</code></pre>
+                    </div>
+                    @if (hasStackTrace)
+                    {
+                        <div class="card-footer bg-danger text-white">
+                            <strong>⚠️ Security Issue:</strong> Stack trace exposed to client! 
+                            This reveals internal implementation details.
+                        </div>
+                    }
+                    @if (hasTraceId && !hasStackTrace)
+                    {
+                        <div class="card-footer bg-success text-white">
+                            <strong>✅ Secure:</strong> Error includes traceId for debugging without exposing internals.
+                        </div>
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="card">
+                    <div class="card-body text-center text-muted py-5">
+                        <p class="mb-0">Click a test button to see the API response</p>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    private string? lastResponse;
+    private string? lastStatusCode;
+    private string? lastEndpointUrl;
+    private bool lastResponseSuccess = false;
+    private bool hasStackTrace = false;
+    private bool hasTraceId = false;
+    private CancellationTokenSource? _cts;
+
+    private Task TestUnhandled() => TriggerError("unhandled");
+    private Task TestSanitizedLog() => TriggerError("sanitized-log");
+    private Task TestMinimalApiThrow() => TriggerError("minimal-throw");
+    private Task TestNullReference() => TriggerError("null-reference");
+    private Task TestInvalidOperation() => TriggerError("invalid-operation");
+    private Task TestArgument() => TriggerError("argument");
+    private Task TestTimeout() => TriggerError("timeout");
+    private Task TestNotFound() => TriggerError("not-found");
+    private Task TestConflict() => TriggerError("conflict");
+    private Task TestForbidden() => TriggerError("forbidden");
+    private Task TestLeakCheck() => TriggerError("leak-check");
+    private Task TestFilterPipeline() => TriggerError("filter-pipeline");
+
+    private async Task TriggerError(string errorType)
+    {
+        var endpoint = errorType switch
+        {
+            "unhandled" => "api/errors/throw",
+            "sanitized-log" => "api/errors/throw-sanitized",
+            "null-reference" => "api/errors/null-reference",
+            "invalid-operation" => "api/errors/invalid-operation",
+            "argument" => "api/errors/argument",
+            "timeout" => "api/errors/slow",
+            "not-found" => "api/orders/99999",
+            "conflict" => "api/errors/conflict",
+            "forbidden" => "api/errors/forbidden",
+            "leak-check" => "api/errors/throw",
+            "minimal-throw" => "api/minimal/errors/throw",
+            "filter-pipeline" => "api/minimal/orders/trace",
+            _ => "api/errors/throw"
+        };
+        lastEndpointUrl = endpoint;
+
+        // Cancel any previous in-flight request (e.g. the slow/timeout endpoint)
+        _cts?.Cancel();
+        _cts?.Dispose();
+        _cts = new CancellationTokenSource();
+        var ct = _cts.Token;
+
+        try
+        {
+            var response = await Http.GetAsync(endpoint, ct);
+            lastStatusCode = $"{(int)response.StatusCode} {response.StatusCode}";
+            lastResponseSuccess = response.IsSuccessStatusCode;
+
+            var content = await response.Content.ReadAsStringAsync();
+            
+            // Check for security issues
+            hasStackTrace = content.Contains("at ") && content.Contains(".cs:line");
+            hasTraceId = content.Contains("traceId") || content.Contains("TraceId");
+
+            try
+            {
+                var json = JsonSerializer.Deserialize<JsonElement>(content);
+                lastResponse = JsonSerializer.Serialize(json, new JsonSerializerOptions { WriteIndented = true });
+            }
+            catch
+            {
+                lastResponse = content;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Request was cancelled by clicking another button — expected for the timeout demo
+            lastResponse = null;
+            lastStatusCode = null;
+            lastResponseSuccess = false;
+        }
+        catch (Exception ex)
+        {
+            lastResponse = $"Network Error: {ex.Message}";
+            lastStatusCode = "Error";
+            lastResponseSuccess = false;
+            hasStackTrace = false;
+            hasTraceId = false;
+        }
+    }
+
+    private string GetCardClass() => lastResponseSuccess ? "border-success" : "border-danger";
+    private string GetHeaderClass() => lastResponseSuccess ? "bg-success text-white" : "bg-danger text-white";
+}

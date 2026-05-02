@@ -1,0 +1,281 @@
+@page "/settings"
+@using System.Net.Http.Json
+@inject HttpClient Http
+
+<PageTitle>Demo Settings - Globomantics</PageTitle>
+
+<div class="container">
+    <h1>Demo Configuration</h1>
+    <p class="text-muted">Toggle features on/off to demonstrate different scenarios throughout this course</p>
+
+    @if (isLoading)
+    {
+        <div class="d-flex justify-content-center my-5">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Loading...</span>
+            </div>
+        </div>
+    }
+    else if (config != null)
+    {
+        <div class="row">
+            <div class="col-lg-8">
+                <div class="card mb-4">
+                    <div class="card-header bg-primary text-white">
+                        <h5 class="mb-0">API Architecture</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="form-check form-switch mb-3">
+                            <input class="form-check-input" type="checkbox" id="useMinimalApis" 
+                                   checked="@config.UseMinimalApis" @onchange="OnToggleMinimalApis">
+                            <label class="form-check-label" for="useMinimalApis">
+                                <strong>Use Minimal APIs</strong>
+                            </label>
+                        </div>
+                        <p class="text-muted small mb-0">
+                            When ON, the /api/errortest/* endpoints use Minimal API style.
+                            When OFF, only controller-based endpoints are available.
+                        </p>
+                    </div>
+                </div>
+
+                <div class="card mb-4">
+                    <div class="card-header bg-warning text-dark">
+                        <h5 class="mb-0">Validation (Module 2)</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="form-check form-switch mb-3">
+                            <input class="form-check-input" type="checkbox" id="enableValidation" 
+                                   checked="@config.EnableValidation" @onchange="OnToggleValidation">
+                            <label class="form-check-label" for="enableValidation">
+                                <strong>Enable Server-Side Validation</strong>
+                            </label>
+                        </div>
+                        @if (config.EnableValidation)
+                        {
+                            <div class="alert alert-success mb-0">
+                                <strong>PROTECTED:</strong> Orders are validated before being accepted.
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="alert alert-danger mb-0">
+                                <strong>VULNERABLE:</strong> Any data will be accepted (negative quantities, SQL injection, etc.)
+                            </div>
+                        }
+                    </div>
+                </div>
+
+                <div class="card mb-4">
+                    <div class="card-header bg-danger text-white">
+                        <h5 class="mb-0">Exception Handling (Module 4)</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="form-check form-switch mb-3">
+                            <input class="form-check-input" type="checkbox" id="enableExceptionHandling" 
+                                   checked="@config.EnableExceptionHandling" @onchange="OnToggleExceptionHandling">
+                            <label class="form-check-label" for="enableExceptionHandling">
+                                <strong>Enable Proper Exception Handling</strong>
+                            </label>
+                        </div>
+                        @if (config.EnableExceptionHandling)
+                        {
+                            <div class="alert alert-success mb-0">
+                                <strong>PROTECTED:</strong> Exceptions return safe ProblemDetails with traceId.
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="alert alert-danger mb-0">
+                                <strong>VULNERABLE:</strong> Stack traces, connection strings, and internal details are exposed!
+                            </div>
+                        }
+                    </div>
+                </div>
+
+                <div class="card mb-4">
+                    <div class="card-header bg-info text-white">
+                        <h5 class="mb-0">Filters (Module 3)</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="form-check form-switch mb-3">
+                            <input class="form-check-input" type="checkbox" id="enableFilters" 
+                                   checked="@config.EnableFilters" @onchange="OnToggleFilters">
+                            <label class="form-check-label" for="enableFilters">
+                                <strong>Enable Logging and Timing Filters</strong>
+                            </label>
+                        </div>
+                        <p class="text-muted small mb-0">
+                            When ON, action filters and endpoint filters log request timing and details.
+                        </p>
+                    </div>
+                </div>
+
+                <div class="d-flex gap-2">
+                    <button class="btn btn-outline-secondary" @onclick="ResetToDefaults">
+                        Reset to Demo Defaults (All OFF)
+                    </button>
+                    <button class="btn btn-success" @onclick="EnableAllProtections">
+                        Enable All Protections
+                    </button>
+                </div>
+            </div>
+
+            <div class="col-lg-4">
+                <div class="card sticky-top" style="top: 1rem;">
+                    <div class="card-header bg-dark text-white">
+                        <h5 class="mb-0">Current Status</h5>
+                    </div>
+                    <div class="card-body">
+                        <ul class="list-unstyled mb-0">
+                            <li class="mb-2">
+                                <span class="badge @(config.UseMinimalApis ? "bg-primary" : "bg-secondary")">
+                                    @(config.UseMinimalApis ? "Minimal + Controllers" : "Controllers Only")
+                                </span>
+                            </li>
+                            <li class="mb-2">
+                                Validation: 
+                                <span class="badge @(config.EnableValidation ? "bg-success" : "bg-danger")">
+                                    @(config.EnableValidation ? "ON" : "OFF")
+                                </span>
+                            </li>
+                            <li class="mb-2">
+                                Exception Handling: 
+                                <span class="badge @(config.EnableExceptionHandling ? "bg-success" : "bg-danger")">
+                                    @(config.EnableExceptionHandling ? "ON" : "OFF")
+                                </span>
+                            </li>
+                            <li>
+                                Filters: 
+                                <span class="badge @(config.EnableFilters ? "bg-success" : "bg-secondary")">
+                                    @(config.EnableFilters ? "ON" : "OFF")
+                                </span>
+                            </li>
+                        </ul>
+                    </div>
+                    @if (lastUpdateMessage != null)
+                    {
+                        <div class="card-footer bg-success text-white">
+                            @lastUpdateMessage
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private DemoConfig? config;
+    private bool isLoading = true;
+    private string? lastUpdateMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadConfig();
+    }
+
+    private async Task LoadConfig()
+    {
+        isLoading = true;
+        try
+        {
+            config = await Http.GetFromJsonAsync<DemoConfig>("api/config");
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error loading config: {ex.Message}");
+            config = new DemoConfig();
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task UpdateConfig()
+    {
+        if (config == null) return;
+        
+        try
+        {
+            var response = await Http.PutAsJsonAsync("api/config", config);
+            if (response.IsSuccessStatusCode)
+            {
+                lastUpdateMessage = "Configuration saved!";
+                StateHasChanged();
+                await Task.Delay(2000);
+                lastUpdateMessage = null;
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error updating config: {ex.Message}");
+        }
+    }
+
+    private async Task OnToggleMinimalApis(ChangeEventArgs e)
+    {
+        if (config == null) return;
+        config.UseMinimalApis = (bool)(e.Value ?? false);
+        await UpdateConfig();
+    }
+
+    private async Task OnToggleValidation(ChangeEventArgs e)
+    {
+        if (config == null) return;
+        config.EnableValidation = (bool)(e.Value ?? false);
+        await UpdateConfig();
+    }
+
+    private async Task OnToggleExceptionHandling(ChangeEventArgs e)
+    {
+        if (config == null) return;
+        config.EnableExceptionHandling = (bool)(e.Value ?? false);
+        await UpdateConfig();
+    }
+
+    private async Task OnToggleFilters(ChangeEventArgs e)
+    {
+        if (config == null) return;
+        config.EnableFilters = (bool)(e.Value ?? false);
+        await UpdateConfig();
+    }
+
+    private async Task ResetToDefaults()
+    {
+        try
+        {
+            var response = await Http.PostAsync("api/config/reset", null);
+            if (response.IsSuccessStatusCode)
+            {
+                await LoadConfig();
+                lastUpdateMessage = "Reset to defaults!";
+                StateHasChanged();
+                await Task.Delay(2000);
+                lastUpdateMessage = null;
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error resetting config: {ex.Message}");
+        }
+    }
+
+    private async Task EnableAllProtections()
+    {
+        if (config == null) return;
+        config.EnableValidation = true;
+        config.EnableExceptionHandling = true;
+        config.EnableFilters = true;
+        await UpdateConfig();
+    }
+
+    public class DemoConfig
+    {
+        public bool UseMinimalApis { get; set; }
+        public bool EnableValidation { get; set; }
+        public bool EnableExceptionHandling { get; set; }
+        public bool EnableFilters { get; set; }
+    }
+}
