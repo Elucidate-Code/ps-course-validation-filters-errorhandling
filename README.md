@@ -1,7 +1,7 @@
 # Globomantics Order Management — Course Demo App
 
 This is the companion demo application for the Pluralsight course
-**"Implementing Validation, Filters, and Error Handling in ASP.NET Core"**.
+**"Implementing Validation, Filters, and Error Handling in ASP.NET Core"** available at https://www.pluralsight.com/courses/implementing-validation-filters-error-handling-asp-dot-net-core-10-web-apis 
 
 It is a Blazor WebAssembly + ASP.NET Core 10 app that starts in a deliberately incomplete
 state. You progressively enable features by uncommenting code as each module of the course
